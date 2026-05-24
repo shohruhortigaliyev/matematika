@@ -52,9 +52,47 @@
     location.reload();
   };
 
+  // Card management
+  window.saveAdminCard = function () {
+    const card = document.getElementById("adminCard").value.trim();
+    const msg = document.getElementById("cardMsg");
+    if (!card) {
+      msg.textContent = "Karta raqamini kiriting";
+      msg.style.color = "#ff6b6b";
+      return;
+    }
+    localStorage.setItem("adminCard", card);
+    msg.textContent = "✓ Saqlandi";
+    msg.style.color = "#4ade80";
+    setTimeout(() => {
+      msg.textContent = "";
+    }, 2000);
+  };
+
   // UI
   function el(id) {
     return document.getElementById(id);
+  }
+
+  // Read payments data
+  function readPayments() {
+    try {
+      return JSON.parse(localStorage.getItem("payments") || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function getPaymentsTotal() {
+    return readPayments().reduce(
+      (sum, payment) => sum + Number(payment.amount || 0),
+      0,
+    );
+  }
+
+  function formatCurrency(amount) {
+    const value = Number(amount) || 0;
+    return new Intl.NumberFormat("uz-UZ").format(value) + " so'm";
   }
 
   // Render dashboard counts
@@ -64,6 +102,11 @@
     // simple users count: unique student names in results
     const users = new Set(readResults().map((r) => r.student || "Anon"));
     el("countUsers").textContent = users.size;
+    const totalPayments = getPaymentsTotal();
+    const totalPaymentsEl = el("totalPayments");
+    if (totalPaymentsEl) {
+      totalPaymentsEl.textContent = formatCurrency(totalPayments);
+    }
   }
 
   // Render tests
@@ -329,6 +372,10 @@
     if (localStorage.getItem("admin_logged_in") === "true") {
       document.getElementById("loginOverlay").style.display = "none";
       document.getElementById("adminLayout").style.display = "flex";
+      // Load saved card
+      const savedCard = localStorage.getItem("adminCard") || "";
+      const cardInput = document.getElementById("adminCard");
+      if (cardInput) cardInput.value = savedCard;
       init();
     }
   });

@@ -272,4 +272,12 @@ body {
   .tests-list {
     grid-template-columns: 1fr;
   }
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .topbar h1 {
+    margin: 0;
+  }
 }
