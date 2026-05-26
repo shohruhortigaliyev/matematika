@@ -1,4 +1,4 @@
-/* Test runtime: loads active_test_id -> public_tests, runs timer, collects answers, stores results */
+﻿/* Test runtime: loads active_test_id -> public_tests, runs timer, collects answers, stores results */
 (function () {
   "use strict";
 
@@ -9,6 +9,7 @@
       return [];
     }
   }
+
   function readResults() {
     try {
       return JSON.parse(localStorage.getItem("results") || "[]");
@@ -16,8 +17,17 @@
       return [];
     }
   }
-  function writeResults(r) {
-    localStorage.setItem("results", JSON.stringify(r));
+
+  function writeResults(results) {
+    localStorage.setItem("results", JSON.stringify(results));
+  }
+
+  function getCurrentUser() {
+    try {
+      return JSON.parse(localStorage.getItem("current_user") || "null");
+    } catch (e) {
+      return null;
+    }
   }
 
   const timerEl = document.getElementById("timer");
@@ -75,10 +85,8 @@
         )
         .join("") +
       "</div>";
-    // show finish on last
     finishBtn.style.display =
       current === questions.length - 1 ? "inline-block" : "none";
-    // wire option clicks
     questionCard.querySelectorAll(".option").forEach((o) =>
       o.addEventListener("click", () => {
         const idx = Number(o.dataset.i);
@@ -130,7 +138,7 @@
   closeRes &&
     closeRes.addEventListener("click", () => {
       resultModal.style.display = "none";
-      window.location.href = "html/bosh-sahifa.html";
+      window.location.href = "bosh-sahifa.html";
     });
 
   function finish(auto) {
@@ -145,69 +153,37 @@
       else incorrect++;
     });
     const score = Math.round((correct / questions.length) * 100);
-    const studentName = prompt("Ismingiz (yoki Enter):") || "Anon";
+    const user = getCurrentUser();
     const resObj = {
       id: Date.now(),
-      student: studentName,
+      userId: user?.id || null,
+      fullname: user?.fullname || user?.login || "Anon",
+      login: user?.login || null,
       test: test.name || "Test",
       score,
       correct,
+      wrong: incorrect,
+      percent: score,
       time: formatTime((test.time || 0) * 60 - secondsLeft),
       date: new Date().toLocaleString(),
     };
-
-    // Try to send result to server first
-    (async () => {
-      try {
-        const sessionId =
-          localStorage.getItem("session_id") ||
-          localStorage.getItem("presence_session");
-        const headers = { "Content-Type": "application/json" };
-        if (sessionId) headers["x-session-id"] = sessionId;
-        const resp = await fetch("/api/results", {
-          method: "POST",
-          headers,
-          body: JSON.stringify(resObj),
-        });
-        if (resp.ok) {
-          // server persisted it
-          console.log("Result sent to server");
-        } else {
-          // fallback to localStorage
-          const results = readResults();
-          results.push(resObj);
-          writeResults(results);
-        }
-      } catch (e) {
-        // network error -> fallback to localStorage
-        const results = readResults();
-        results.push(resObj);
-        writeResults(results);
-      }
-    })();
-
-    // Also save to legacy 'testResults' key used elsewhere
-    try {
-      const legacy = JSON.parse(localStorage.getItem("testResults") || "[]");
-      legacy.push({
-        testName: test.name || "Test",
-        correct: correct,
-        total: questions.length,
-        percent: score,
-        date: new Date().toLocaleDateString("uz-UZ"),
-      });
-      localStorage.setItem("testResults", JSON.stringify(legacy));
-    } catch (e) {
-      console.error("Failed to write legacy testResults", e);
+    const results = readResults();
+    results.push(resObj);
+    writeResults(results);
+    // try send to backend, fallback saved locally
+    if (window.api && window.api.postResult) {
+      window.api.postResult(resObj).catch(() => {});
     }
-
-    // show
     resultArea.innerHTML = `<div>To'g'ri: <strong>${correct}</strong></div><div>Noto'g'ri: <strong>${incorrect}</strong></div><div>Foiz: <strong>${score}%</strong></div>`;
     resultModal.style.display = "flex";
   }
 
-  // init
   document.addEventListener("DOMContentLoaded", () => {
+    const user = getCurrentUser();
+    if (!user) {
+      window.location.href = "index.html";
+      return;
+    }
     test = loadActive();
     if (!test) {
       questionCard.innerHTML =
